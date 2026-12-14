@@ -2,6 +2,11 @@ class Project < ApplicationRecord
   include MarkdownRenderable
   include HasFrontmatter
 
+  SAFE_TAGS = (Rails::HTML5::SafeListSanitizer.allowed_tags.to_a +
+    %w[table thead tbody tfoot tr th td caption details summary input figure figcaption]).freeze
+  SAFE_ATTRIBUTES = (Rails::HTML5::SafeListSanitizer.allowed_attributes.to_a +
+    %w[type checked disabled open align colspan rowspan]).freeze
+
   scope :working, -> {
     where.not(journal: nil)
       .where.not(title: [ nil, "" ])
@@ -70,6 +75,7 @@ class Project < ApplicationRecord
   def content
     return unless has_journal?
     _, body = self.class.parse_frontmatter(journal)
-    self.class.render_markdown(body, user, project_name)
+    html = self.class.render_markdown(body, user, project_name)
+    ActionController::Base.helpers.sanitize(html, tags: SAFE_TAGS, attributes: SAFE_ATTRIBUTES)
   end
 end

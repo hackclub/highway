@@ -5,7 +5,7 @@ module HasFrontmatter
     def parse_frontmatter(content)
       if content =~ /\A(---\s*\n.*?\n?)^(---\s*$\n?)(.*)/m
         begin
-          metadata = YAML.safe_load($1)
+          metadata = YAML.safe_load($1, permitted_classes: [ Date, Time ])
           metadata = {} unless metadata.is_a?(Hash)
         rescue Psych::SyntaxError, StandardError => e
           Rails.logger.warn "Failed to parse frontmatter: #{e.message}"

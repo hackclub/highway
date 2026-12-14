@@ -26,4 +26,36 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal "January 02, 2026", projects(:journaled).formatted_created_at
     assert_nil projects(:bare).formatted_created_at
   end
+
+  test "unquoted yaml dates still parse" do
+    attrs = Project.attributes_from_journal("---\ntitle: T\ncreated_at: 2026-03-04\n---\nbody")
+
+    assert_equal "T", attrs[:title]
+    assert_equal Date.new(2026, 3, 4), attrs[:started_on]
+  end
+
+  test "content strips scripts, handlers and javascript urls but keeps formatting" do
+    project = Project.new(user: "u", project_name: "p", journal: <<~MD)
+      ---
+      title: T
+      ---
+      <script>alert(1)</script>
+      <img src="x.png" onerror="alert(2)">
+      [click](javascript:alert(3))
+
+      <details><summary>more</summary>hidden</details>
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+    MD
+    html = project.content
+
+    assert_not_includes html, "<script"
+    assert_not_includes html, "onerror"
+    assert_not_includes html, "javascript:"
+    assert_includes html, "<details>"
+    assert_includes html, "<table>"
+    assert_includes html, "/projects/u/p/x.png"
+  end
 end
