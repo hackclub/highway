@@ -1,0 +1,21 @@
+journaled:
+  user: someuser
+  project_name: cool-board
+  title: Cool Board
+  author: Some User
+  description: A board that is cool
+  started_on: 2026-01-02
+  journal: |
+    ---
+    title: Cool Board
+    author: Some User
+    description: A board that is cool
+    created_at: 2026-01-02
+    ---
+    # Day 1
+
+    ![pcb](pcb.png)
+
+bare:
+  user: otheruser
+  project_name: no-journal

@@ -5,7 +5,7 @@ class AdminController < ApplicationController
   def dashboard
     @users = User.all
     @posts = Post.all
-    @projects = Project.all
+    @projects = Project.select(Project.column_names - [ "journal" ])
   end
 
   private

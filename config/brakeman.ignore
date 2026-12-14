@@ -161,40 +161,6 @@
     },
     {
       "warning_type": "Cross-Site Scripting",
-      "warning_code": 2,
-      "fingerprint": "db28c99a66816d467d27bced7c10dbd9aa294778f1a45b80e582ae6094685812",
-      "check_name": "CrossSiteScripting",
-      "message": "Unescaped model attribute",
-      "file": "app/views/projects/show.html.erb",
-      "line": 8,
-      "link": "https://brakemanscanner.org/docs/warning_types/cross_site_scripting",
-      "code": "Project.find(params[:user], params[:project_name]).content",
-      "render_path": [
-        {
-          "type": "controller",
-          "class": "ProjectsController",
-          "method": "show",
-          "line": 14,
-          "file": "app/controllers/projects_controller.rb",
-          "rendered": {
-            "name": "projects/show",
-            "file": "app/views/projects/show.html.erb"
-          }
-        }
-      ],
-      "location": {
-        "type": "template",
-        "template": "projects/show"
-      },
-      "user_input": "Project.find(params[:user], params[:project_name])",
-      "confidence": "High",
-      "cwe_id": [
-        79
-      ],
-      "note": "Project content is rendered markdown from trusted GitHub repo journals; html_safe is intentional"
-    },
-    {
-      "warning_type": "Cross-Site Scripting",
       "warning_code": 4,
       "fingerprint": "f31d3e02be32d2e2e6ccf6e7802539cb0027a5834fd68d511b534d0fe3adf669",
       "check_name": "LinkToHref",
@@ -234,6 +200,40 @@
         79
       ],
       "note": "user_link is constructed from trusted GitHub data"
+    },
+    {
+      "warning_type": "Cross-Site Scripting",
+      "warning_code": 2,
+      "fingerprint": "bd5bd84c6bf2f91f3a3e67a9ac31ece0b0171eded59d1e712e66eb4f7c0bc568",
+      "check_name": "CrossSiteScripting",
+      "message": "Unescaped model attribute",
+      "file": "app/views/projects/show.html.erb",
+      "line": 8,
+      "link": "https://brakemanscanner.org/docs/warning_types/cross_site_scripting",
+      "code": "Project.find_journal(params[:user], params[:project_name]).content",
+      "render_path": [
+        {
+          "type": "controller",
+          "class": "ProjectsController",
+          "method": "show",
+          "line": 11,
+          "file": "app/controllers/projects_controller.rb",
+          "rendered": {
+            "name": "projects/show",
+            "file": "app/views/projects/show.html.erb"
+          }
+        }
+      ],
+      "location": {
+        "type": "template",
+        "template": "projects/show"
+      },
+      "user_input": null,
+      "confidence": "Medium",
+      "cwe_id": [
+        79
+      ],
+      "note": "Project content is rendered markdown from trusted GitHub repo journals; html_safe is intentional"
     }
   ],
   "updated": "2026-05-11 10:21:00 -0400",

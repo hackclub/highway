@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2025_05_13_161944) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -140,6 +140,21 @@ ActiveRecord::Schema[8.0].define(version: 2025_05_13_161944) do
     t.index ["priority", "scheduled_at"], name: "index_good_jobs_on_priority_scheduled_at_unfinished_unlocked", where: "((finished_at IS NULL) AND (locked_by_id IS NULL))"
     t.index ["queue_name", "scheduled_at"], name: "index_good_jobs_on_queue_name_and_scheduled_at", where: "(finished_at IS NULL)"
     t.index ["scheduled_at"], name: "index_good_jobs_on_scheduled_at", where: "(finished_at IS NULL)"
+  end
+
+  create_table "projects", force: :cascade do |t|
+    t.string "user", null: false
+    t.string "project_name", null: false
+    t.string "title"
+    t.string "author"
+    t.text "description"
+    t.date "started_on"
+    t.text "journal"
+    t.string "commit_sha"
+    t.datetime "synced_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user", "project_name"], name: "index_projects_on_user_and_project_name", unique: true
   end
 
   create_table "rsvps", force: :cascade do |t|

@@ -9,12 +9,7 @@ Rails.application.configure do
 
   config.good_job.enable_cron = Rails.env.production?
   config.good_job.cron_graceful_restart_period = 1.minute
-  config.good_job.cron = {}
-
-  # Run CloneProjectsJob only when the web server boots (not during assets:precompile, console, or rake)
-  config.after_initialize do
-    if defined?(Rails::Server)
-      CloneProjectsJob.perform_later
-    end
-  end
+  config.good_job.cron = {
+    sync_projects: { cron: "*/30 * * * *", class: "SyncProjectsJob", description: "Refresh project journals from GitHub" }
+  }
 end
