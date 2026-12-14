@@ -32,4 +32,37 @@ class SyncProjectsJobTest < ActiveSupport::TestCase
   test "fetch_journal returns nil when the clone fails" do
     assert_nil SyncProjectsJob.new.fetch_journal("file:///nonexistent/repo")
   end
+
+  test "sync_repo skips repos that failed recently without touching git" do
+    job = SyncProjectsJob.new
+    job.define_singleton_method(:git) { |*| raise "git should not run" }
+
+    assert_nil job.send(:sync_repo, { url: "https://github.com/a/b.git", user: "a", project_name: "b" }, { failed_at: 1.hour.ago })
+  end
+
+  test "sync_repo retries failed repos after the backoff and reports failure" do
+    job = SyncProjectsJob.new
+    job.define_singleton_method(:git) { |*| [ nil, false ] }
+    repo = { url: "https://github.com/a/b.git", user: "a", project_name: "b" }
+
+    assert_equal({ user: "a", project_name: "b", failed: true }, job.send(:sync_repo, repo, { failed_at: 2.days.ago }))
+  end
+
+  test "save marks failures without clobbering earlier content and clears them on success" do
+    job = SyncProjectsJob.new
+    existing = projects(:journaled)
+
+    job.send(:save, [ { user: existing.user, project_name: existing.project_name, failed: true }, { user: "new", project_name: "ghost", failed: true } ])
+
+    assert existing.reload.fetch_failed_at.present?
+    assert_equal "Cool Board", existing.title
+    assert_nil Project.listed.find_by(user: "new")
+
+    job.send(:save, [ { user: "new", project_name: "ghost", commit_sha: "abc", journal: "---\ntitle: Back\n---\nhi" } ])
+
+    ghost = Project.find_by!(user: "new", project_name: "ghost")
+    assert_nil ghost.fetch_failed_at
+    assert_equal "Back", ghost.title
+    assert Project.listed.exists?(id: ghost.id)
+  end
 end

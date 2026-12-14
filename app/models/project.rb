@@ -7,6 +7,8 @@ class Project < ApplicationRecord
   SAFE_ATTRIBUTES = (Rails::HTML5::SafeListSanitizer.allowed_attributes.to_a +
     %w[type checked disabled open align colspan rowspan]).freeze
 
+  # rows that never synced are repos that could not be fetched
+  scope :listed, -> { where.not(synced_at: nil) }
   scope :working, -> {
     where.not(journal: nil)
       .where.not(title: [ nil, "" ])

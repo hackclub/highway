@@ -4,9 +4,10 @@ class SyncProjectsJob < ApplicationJob
   include GoodJob::ActiveJobExtensions::Concurrency
 
   queue_as :default
-  good_job_control_concurrency_with(total_limit: 1, key: "sync-projects")
+  good_job_concurrency_rule(label: "sync-projects", apply_label: true, total_limit: 1)
 
-  THREADS = 5
+  THREADS = 12
+  RETRY_FAILED_AFTER = 1.day
   GIT_TIMEOUT = 120
   MAX_JOURNAL_BYTES = 512.kilobytes
   REPO_URL = %r{\Ahttps://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?\z}i
@@ -25,7 +26,7 @@ class SyncProjectsJob < ApplicationJob
       { url: "https://github.com/#{match[1]}/#{match[2]}.git", user: match[1].downcase, project_name: match[2].downcase }
     end.uniq { |r| [ r[:user], r[:project_name] ] }
 
-    known = Project.pluck(:user, :project_name, :commit_sha).to_h { |u, n, sha| [ [ u, n ], sha ] }
+    known = Project.pluck(:user, :project_name, :commit_sha, :fetch_failed_at).to_h { |u, n, sha, failed_at| [ [ u, n ], { sha: sha, failed_at: failed_at } ] }
 
     queue = Queue.new
     repos.each { |r| queue << r }
@@ -35,17 +36,19 @@ class SyncProjectsJob < ApplicationJob
     THREADS.times.map do
       Thread.new do
         while (repo = queue.pop(true) rescue nil)
-          results << sync_repo(repo, known[[ repo[:user], repo[:project_name] ]])
+          results << sync_repo(repo, known[[ repo[:user], repo[:project_name] ]] || {})
         end
       end
     end.each(&:join)
 
     rows = []
     rows << results.pop until results.empty?
-    save(rows.compact)
+    rows.compact!
+    save(rows)
     prune(repos)
 
-    Rails.logger.info "Synced #{rows.compact.size} of #{repos.size} projects"
+    failed = rows.count { |r| r[:failed] }
+    Rails.logger.info "Synced #{rows.size - failed} of #{repos.size} projects, #{failed} unreachable"
   end
 
   def fetch_journal(url)
@@ -72,26 +75,41 @@ class SyncProjectsJob < ApplicationJob
 
   private
 
-  def sync_repo(repo, known_sha)
+  def sync_repo(repo, known)
+    return if known[:failed_at] && known[:failed_at] > RETRY_FAILED_AFTER.ago
+
     head, ok = git("ls-remote", repo[:url], "HEAD")
-    return unless ok
+    return failure(repo) unless ok
 
     remote_sha = head.to_s.split.first
-    return if remote_sha.present? && remote_sha == known_sha
+    return if remote_sha.present? && remote_sha == known[:sha]
 
     fetched = fetch_journal(repo[:url])
-    return unless fetched
+    return failure(repo) unless fetched
 
     repo.slice(:user, :project_name).merge(fetched)
   end
 
+  def failure(repo)
+    repo.slice(:user, :project_name).merge(failed: true)
+  end
+
   def save(rows)
-    rows.each_slice(100) do |batch|
+    failed, fetched = rows.partition { |r| r[:failed] }
+    now = Time.current
+
+    fetched.each_slice(100) do |batch|
       records = batch.map do |row|
         attrs = row[:journal].nil? ? { journal: nil, title: nil, author: nil, description: nil, started_on: nil } : Project.attributes_from_journal(row[:journal])
-        row.slice(:user, :project_name, :commit_sha).merge(attrs).merge(synced_at: Time.current)
+        row.slice(:user, :project_name, :commit_sha).merge(attrs).merge(synced_at: now, fetch_failed_at: nil)
       end
       Project.upsert_all(records, unique_by: [ :user, :project_name ])
+    end
+
+    # keeps whatever was synced before, only marks when the last attempt failed
+    failed.each_slice(100) do |batch|
+      records = batch.map { |row| row.slice(:user, :project_name).merge(fetch_failed_at: now) }
+      Project.upsert_all(records, unique_by: [ :user, :project_name ], update_only: [ :fetch_failed_at ])
     end
   end
 
@@ -104,20 +122,21 @@ class SyncProjectsJob < ApplicationJob
   end
 
   def git(*args)
+    target = args.find { |a| a.to_s.start_with?("https://", "file://") } || args.last
     out = err = status = nil
     Open3.popen3(GIT_ENV, "git", *GIT_OPTS, *args, pgroup: true) do |stdin, stdout, stderr, wait|
       stdin.close
       readers = [ Thread.new { stdout.read }, Thread.new { stderr.read } ]
       unless wait.join(GIT_TIMEOUT)
         Process.kill("KILL", -wait.pid) rescue nil
-        Rails.logger.error "git #{args.first} timed out: #{args.last}"
+        Rails.logger.error "git #{args.first} timed out: #{target}"
         return [ nil, false ]
       end
       out, err = readers.map(&:value)
       status = wait.value
     end
 
-    Rails.logger.warn "git #{args.first} failed (#{args.last}): #{err.to_s.strip.lines.last}" unless status.success?
+    Rails.logger.warn "git #{args.first} failed (#{target}): #{err.to_s.strip.lines.last}" unless status.success?
     [ out.to_s.dup.force_encoding(Encoding::UTF_8).scrub, status.success? ]
   end
 end

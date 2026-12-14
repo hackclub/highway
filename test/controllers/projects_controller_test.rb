@@ -6,6 +6,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "h1", text: "Cool Board"
+    assert_select "a", text: /ghost\/deleted-repo/, count: 0
   end
 
   test "show renders the journal" do

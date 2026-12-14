@@ -5,6 +5,7 @@ journaled:
   author: Some User
   description: A board that is cool
   started_on: 2026-01-02
+  synced_at: 2026-01-03 00:00:00
   journal: |
     ---
     title: Cool Board
@@ -19,3 +20,9 @@ journaled:
 bare:
   user: otheruser
   project_name: no-journal
+  synced_at: 2026-01-03 00:00:00
+
+unreachable:
+  user: ghost
+  project_name: deleted-repo
+  fetch_failed_at: 2026-01-03 00:00:00

@@ -1,6 +1,6 @@
 class ProjectsController < ApplicationController
   def index
-    @projects = Project.order(:user, :project_name)
+    @projects = Project.listed.order(:user, :project_name)
 
     SyncProjectsJob.perform_later if @projects.empty?
   end
